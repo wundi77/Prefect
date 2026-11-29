@@ -1,0 +1,11 @@
+# Die Spielbogen-PDF gehört dem Verlag und wird nie hochgeladen.
+_Vorlagen/
+*.pdf
+
+# Lokales
+.DS_Store
+.claude/
+Spielbogen starten.command
+
+# Werkzeug-Cache
+.impeccable/

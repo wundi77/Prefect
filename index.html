@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2b2118">
+<meta name="apple-mobile-web-app-title" content="Spielbogen">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Roll & Write – digitaler Spielbogen</title>
+<style>
+  :root { --ink:#1c2a6b; --gold:#c8901a; --bar:#2b2118; --bar2:#3a2d20; --txt:#f6eedc; --muted:#c9b99a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html,body { margin:0; background:#1d1712; color:var(--txt); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  #bar { position:sticky; top:0; z-index:20; background:var(--bar); border-bottom:1px solid #000; padding:8px max(10px,env(safe-area-inset-left)) 8px max(10px,env(safe-area-inset-right)); display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  .grp { display:flex; align-items:center; gap:8px; }
+  .stat { display:flex; flex-direction:column; line-height:1.1; min-width:54px; }
+  .stat small { font-size:11px; color:var(--muted); }
+  .stat b { font-size:18px; font-weight:600; }
+  .die { width:44px; height:44px; border-radius:9px; background:#fbf5e8; border:2px solid #8a7a60; padding:0; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .die.sel { border:3px solid var(--gold); box-shadow:0 0 0 3px rgba(200,144,26,.35); }
+  .die.pick { animation:pulse 1.2s infinite; }
+  .die.empty { opacity:.35; cursor:default; }
+  .dlabel { font-size:10px; color:var(--muted); text-align:center; margin-top:2px; }
+  .btn { font:inherit; display:inline-block; font-size:15px; font-weight:600; border-radius:10px; border:1px solid #6b5a40; background:var(--bar2); color:var(--txt); padding:10px 14px; cursor:pointer; min-height:44px; }
+  .btn.primary { background:var(--gold); color:#2b1a05; border-color:#8a5f0c; }
+  button.btn:disabled { opacity:.4; cursor:default; }
+  #hint { flex:1 1 260px; font-size:14px; color:var(--txt); min-width:200px; }
+  #hint .ph { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--gold); display:block; }
+  #wrap { position:relative; margin:0 auto; max-width:1600px; }
+  #sheet { position:relative; width:100%; }
+  #sheet canvas { width:100%; display:block; }
+  #ov { position:absolute; inset:0; width:100%; height:100%; }
+  #log { font-size:13px; color:var(--muted); padding:6px 12px; min-height:28px; }
+  #log b { color:var(--txt); }
+  .pen { font-family:"Bradley Hand","Segoe Print","Comic Sans MS",cursive; }
+  @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.45 } }
+  .hl { animation:pulse 1.4s infinite; }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:50; display:none; align-items:center; justify-content:center; padding:16px; }
+  #modal.on { display:flex; }
+  #mbox { background:#f4ead5; color:#2b1a05; border-radius:14px; padding:18px; max-width:420px; width:100%; }
+  #mbox h3 { margin:0 0 8px; font-size:18px; }
+  #mbox p { margin:6px 0 12px; font-size:14px; line-height:1.45; }
+  #mbox .row { display:flex; gap:10px; flex-wrap:wrap; }
+  #mbox button.btn { background:#fbf5e8; color:#2b1a05; border-color:#b7a07a; }
+  #mbox button.btn.primary { background:var(--gold); }
+  #mbox table { width:100%; border-collapse:collapse; font-size:14px; margin-bottom:12px; }
+  #mbox td { padding:4px 0; border-bottom:1px solid #d8c7a4; }
+  #mbox td:last-child { text-align:right; font-weight:600; }
+  #loader { padding:40px 20px; text-align:center; max-width:520px; margin:0 auto; line-height:1.5; }
+  #loader label { display:inline-block; margin-top:14px; }
+  #toast { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#000c; color:#fff; padding:10px 16px; border-radius:10px; font-size:14px; z-index:60; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center; }
+  #toast.on { opacity:1; }
+  #rot { display:none; font-size:13px; color:var(--muted); padding:6px 12px; }
+  @media (orientation:portrait) and (max-width:700px) { #rot { display:block; } }
+  @media (max-height:520px), (max-width:700px) {
+    #bar { flex-wrap:nowrap; gap:8px; padding-top:5px; padding-bottom:5px; overflow-x:auto; }
+    .die { width:34px; height:34px; } .die svg { width:26px; height:26px; }
+    .dlabel { display:none; }
+    #hint { flex:1 1 auto; min-width:120px; font-size:12px; line-height:1.25; max-height:46px; overflow:hidden; }
+    .stat { min-width:40px; } .stat b { font-size:14px; } .stat small { font-size:10px; }
+    button.btn { min-height:38px; padding:6px 10px; font-size:14px; }
+    #log { font-size:12px; padding:3px 10px; min-height:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  }
+</style>
+</head>
+<body>
+<div id="bar" hidden>
+  <div class="grp" id="dice"></div>
+  <div id="hint"></div>
+  <div class="grp">
+    <div class="stat"><small>Runde</small><b id="sRound">1/9</b></div>
+    <div class="stat"><small>Denare</small><b id="sDen">–</b></div>
+    <div class="stat"><small>Aktionen</small><b id="sAct">–</b></div>
+    <div class="stat"><small>Punkte</small><b id="sScore">0</b></div>
+  </div>
+  <div class="grp">
+    <button class="btn" id="bUndo" title="Rückgängig">↶</button>
+    <button class="btn primary" id="bMain">Würfeln</button>
+    <button class="btn" id="bMenu" title="Menü">☰</button>
+  </div>
+</div>
+<div id="rot">Tipp: Im Querformat ist der Bogen größer. Mit zwei Fingern kannst du zoomen.</div>
+<div id="log"></div>
+<div id="wrap">
+  <div id="loader">PDF wird geladen …</div>
+  <div id="sheet" hidden><canvas id="cv"></canvas><svg id="ov" viewBox="0 0 2806 1984"></svg></div>
+</div>
+<div id="modal"><div id="mbox"></div></div>
+<div id="toast"></div>
+
+<script src="vendor/pdf.min.js"></script>
+<script>
+"use strict";
+/* ================= Spielfeld-Geometrie (Seitenkoordinaten, viewBox 2806 x 1984) ================= */
+const G = (() => {
+  const rowsTop = [190,251,313,375,436,498,559,621,683,745,807,868];
+  const rowY = rowsTop.map(y => y + 25);            // Mittelpunkte, oben -> unten
+  const up = a => a.slice().reverse();              // unten -> oben
+  const relL = [868,807,745,683].map(y => ({x:1471,y:y+25}));
+  const relL2 = [559,498,436,375,313,251].map(y => ({x:1471,y:y+25}));
+  const relR = [{x:1535,y:863},{x:1535,y:739}];
+  const relR2 = [{x:1535,y:554},{x:1535,y:431},{x:1535,y:307}];
+  const M3 = {x:1503,y:646}, M5 = {x:1503,y:215};
+  const haTop = [196,258,320,382,443,505,567];
+  const miTop = [198,260,323,386,448,511,573];
+  return {
+    rel: {
+      L: [...relL.map(p=>({t:'c',...p})), {t:'M3',...M3}, ...relL2.map(p=>({t:'c',...p})), {t:'M5',...M5}],
+      R: [...relR.map(p=>({t:'c',...p,tall:1})), {t:'M3',...M3}, ...relR2.map(p=>({t:'c',...p,tall:1})), {t:'M5',...M5}],
+      M3, M5
+    },
+    pol: up(rowY).map(y => ({x:1732,y})),
+    acO: up(rowY).map(y => ({x:1929,y})),
+    acX: up(rowY).map(y => ({x:1993,y})),
+    ha: [7,6,5,4].map((n,i) => up(haTop.slice(0,n)).map(y => ({x:[2170,2233,2297,2360][i], y:y+25}))),
+    haRP: [{x:2162,y:699},{x:2226,y:635},{x:2289,y:575},{x:2352,y:513}],
+    mi: [3,5,7].map((n,i) => up(miTop.slice(0,n)).map(y => ({x:[2539,2602,2666][i], y:y+25}))),
+    miRP: [{x:2532,y:397},{x:2600,y:525},{x:2661,y:650}],
+    bld: {
+      mi:{c:{x:533,y:358},  lv:[{x:447,y:487},{x:528,y:514},{x:609,y:485}]},
+      po:{c:{x:877,y:358},  lv:[{x:794,y:485},{x:875,y:514},{x:956,y:486}]},
+      ha:{c:{x:302,y:596},  lv:[{x:224,y:725},{x:305,y:754},{x:385,y:726}]},
+      re:{c:{x:701,y:652},  lv:[{x:622,y:775},{x:703,y:803},{x:783,y:775}]},
+      ac:{c:{x:1094,y:596}, lv:[{x:1011,y:726},{x:1092,y:754},{x:1172,y:725}]},
+    },
+    area: { re:{x:1405,y:150,w:195,h:870}, po:{x:1645,y:150,w:175,h:870}, ac:{x:1868,y:150,w:186,h:870},
+            ha:{x:2100,y:150,w:325,h:870}, mi:{x:2472,y:150,w:264,h:870} },
+    pop: Array.from({length:16},(_,i)=>({x:143+i*75.07,y:1121})),
+    fame: Array.from({length:45},(_,i)=>({x:139+(i%15)*80.57,y:[1387,1475,1559][Math.floor(i/15)]})),
+    rounds: [232,324,465,557,698,789,937,1029,1170].map(x=>({x,y:1811})),
+    total: {x:2684,y:1144}
+  };
+})();
+
+/* ================= Regel-Engine (reine Funktionen auf einem Zustandsobjekt) ================= */
+const KEYS = ['mi','po','ha','re','ac'];
+const NAME = {mi:'Militär',po:'Politik',ha:'Handel',re:'Religion',ac:'Ackerbau'};
+const COST = { mi:[[6,3],[11,5],[16,8]], po:[[5,3],[10,4],[15,7]], ha:[[4,2],[9,4],[14,6]],
+               re:[[3,2],[8,4],[13,6]], ac:[[2,1],[7,3],[12,5]] };
+const MILESTONES = [5,12,21,30];
+const HA_CAP = [7,6,5,4], MI_CAP = [3,5,7];
+
+const E = {
+  newGame() {
+    return { v:1, seed:(Math.random()*4294967296)>>>0, rn:0, round:1, phase:'roll', dice:null, denar:null, budget:0, spent:0,
+      pop:1, fame:0, bld:{mi:0,po:0,ha:0,re:0,ac:0},
+      relL:[], relR:[], ms:{M3:null,M5:null},
+      pol:[], acO:0, acX:0, ha:[[],[],[],[]], mi:[[],[],[]],
+      used:{mi:0,po:0,ha:0,re:0,ac:0}, usedTotal:0, pending:null, misf:[], log:[] };
+  },
+  mult(s) { return Math.ceil(s.round/2); },
+  actionsAvail(s) { return Math.min(5, 1 + MILESTONES.filter(m => s.fame >= m).length); },
+  d6(rng) { return 1 + Math.floor(rng()*6); },
+
+  roll(s, rng) {
+    if (s.phase !== 'roll') return false;
+    s.dice = [E.d6(rng), E.d6(rng), E.d6(rng)]; s.denar = null; s.phase = 'choose';
+    s.log = [`Runde ${s.round}: gewürfelt ${s.dice.join(', ')}.`];
+    return true;
+  },
+  chooseDenar(s, i) {
+    if (s.phase !== 'choose' && s.phase !== 'build') return false;
+    if (s.phase === 'build' && s.spent > 0) return false;
+    s.denar = i; s.budget = s.pop + s.dice[i]; s.spent = 0; s.phase = 'build';
+    return true;
+  },
+  canBuild(s, k) {
+    if (s.phase !== 'build') return {ok:false, why:'Bauen geht nur in der Bauphase.'};
+    const lv = s.bld[k];
+    if (lv >= 3) return {ok:false, why:`${NAME[k]} ist schon voll ausgebaut.`};
+    const [c] = COST[k][lv];
+    if (c > s.budget - s.spent) return {ok:false, why:`Stufe ${lv+1} ${NAME[k]} kostet ${c} Denare, du hast noch ${s.budget - s.spent}.`};
+    return {ok:true, cost:c, rp:COST[k][lv][1], lv:lv+1};
+  },
+  build(s, k) {
+    const r = E.canBuild(s, k); if (!r.ok) return r;
+    s.spent += r.cost; s.bld[k]++; s.pop = Math.min(16, s.pop+1); s.fame = Math.min(45, s.fame + r.rp);
+    s.log.push(`${NAME[k]} Stufe ${r.lv} gebaut (−${r.cost} Denare, +${r.rp} Ruhm, +1 Bevölkerung).`);
+    return r;
+  },
+  /* Religion: gemeinsame Meilensteinfelder, unterstes freies Feld der jeweiligen Seite */
+  relPlace(s, side) {
+    const seq = G.rel[side], arr = side === 'L' ? s.relL : s.relR;
+    for (let i = 0; i < seq.length; i++) {
+      const f = seq[i];
+      if (f.t === 'c') { if (!arr.includes(i)) { arr.push(i); return 'feld'; } }
+      else if (s.ms[f.t] === null) { s.ms[f.t] = side === 'L' ? 'O' : 'X'; arr.push(i); return f.t; }
+    }
+    return null;
+  },
+  haPlace(s, col, mark) {
+    if (s.ha[col].length >= HA_CAP[col]) return false;
+    s.ha[col].push(mark); return true;
+  },
+  miCol(s) { return s.mi.findIndex((c,i) => c.length < MI_CAP[i]); },
+  applyMisfortune(s, v, rng) {
+    const m = E.mult(s); let t;
+    switch (v) {
+      case 1: { const r = E.relPlace(s,'R');
+        t = r === null ? 'Religion: kein Feld mehr frei.' : r === 'feld' ? 'Religion: ✗ rechts eingetragen.' : `Religion: ✗ trifft den Meilenstein ${r === 'M3' ? '3' : '5'} – Punkte gestrichen.`; break; }
+      case 2: if (s.pol.length < 12) { s.pol.push('x'); t = 'Politik: ✗ eingetragen.'; } else t = 'Politik: kein Feld mehr frei.'; break;
+      case 3: { const n = Math.min(m, 12 - s.acX); s.acX += n; t = `Ackerbau: ${n}× ✗ (Rundenwert x${m}).`; break; }
+      case 4: { const d = [E.d6(rng), E.d6(rng)], lo = Math.min(...d);
+        if (lo === 1) t = `Handel: Würfel ${d.join(' und ')} → 1, kein Misserfolg.`;
+        else { let col = lo === 6 ? [3,2,1,0].find(c => s.ha[c].length < HA_CAP[c]) : lo - 2;
+          if (col === undefined || !E.haPlace(s, col, 'x')) t = `Handel: Würfel ${d.join(' und ')} → kein Feld frei.`;
+          else t = `Handel: Würfel ${d.join(' und ')} → ✗ in Spalte ${col+2}.`; }
+        return {v, t, d}; }
+      case 5: { const c = E.miCol(s); if (c < 0) t = 'Militär: alle Spalten voll.'; else { s.mi[c].push('x'); t = `Militär: ✗ in Spalte ${c+1}.`; } break; }
+      default: t = '6: zählt nicht als Misserfolg.';
+    }
+    return {v, t};
+  },
+  endBuild(s, rng) {
+    if (s.phase !== 'build') return false;
+    const others = [0,1,2].filter(i => i !== s.denar);
+    s.misf = others.map(i => ({die:i, ...E.applyMisfortune(s, s.dice[i], rng)}));
+    s.misf.forEach(x => s.log.push(`Misserfolg (${x.v}): ${x.t}`));
+    s.used = {mi:0,po:0,ha:0,re:0,ac:0}; s.usedTotal = 0; s.phase = 'action';
+    return true;
+  },
+  canAct(s, k) {
+    if (s.phase !== 'action') return {ok:false, why:'Aktionen gibt es erst nach den Misserfolgen.'};
+    if (s.pending) return {ok:false, why:'Schließe zuerst die Handelsaktion ab.'};
+    if (s.usedTotal >= E.actionsAvail(s)) return {ok:false, why:`Alle ${E.actionsAvail(s)} Aktionen dieser Runde sind verbraucht.`};
+    if (s.bld[k] === 0) return {ok:false, why:`Für ${NAME[k]} brauchst du erst ein Gebäude.`};
+    if (s.used[k] >= s.bld[k]) return {ok:false, why:`${NAME[k]} Stufe ${s.bld[k]} erlaubt ${s.bld[k]} Aktion${s.bld[k]>1?'en':''} pro Runde.`};
+    return {ok:true};
+  },
+  act(s, k, rng) {
+    const r = E.canAct(s, k); if (!r.ok) return r;
+    s.used[k]++; s.usedTotal++;
+    const m = E.mult(s); let t;
+    switch (k) {
+      case 're': { const p = E.relPlace(s,'L'); t = p === null ? 'Religion: kein Feld mehr frei.' : p === 'feld' ? 'Religion: ◎ eingetragen.' : `Religion: Meilenstein ${p==='M3'?3:5} erreicht – Punkte eingekreist.`; break; }
+      case 'po': if (s.pol.length < 12) { s.pol.push('o'); t = 'Politik: ◎ eingetragen.'; } else t = 'Politik: kein Feld mehr frei.'; break;
+      case 'ac': { const n = Math.min(m, 12 - s.acO); s.acO += n; t = `Ackerbau: ${n}× ◎ (Rundenwert x${m}).`; break; }
+      case 'mi': { const c = E.miCol(s); if (c < 0) t = 'Militär: alle Spalten voll.'; else { s.mi[c].push('o'); t = `Militär: ◎ in Spalte ${c+1}.`; } break; }
+      case 'ha': s.pending = {type:'ha', d:[E.d6(rng), E.d6(rng)]}; t = `Handel: gewürfelt ${s.pending.d.join(' und ')} – wähle einen Würfel.`; break;
+    }
+    s.log.push(t); return {ok:true, t};
+  },
+  haChoose(s, i) {
+    if (!s.pending || s.pending.type !== 'ha') return false;
+    const v = s.pending.d[i]; let t;
+    if (v === 1) { t = 'Handel: 1 gewählt – kein Eintrag.'; s.pending = null; }
+    else if (v === 6) { s.pending = {type:'haJoker', d:s.pending.d}; t = 'Handel: Joker – wähle eine Spalte.'; }
+    else { const col = v - 2; t = E.haPlace(s, col, 'o') ? `Handel: ◎ in Spalte ${v}.` : `Handel: Spalte ${v} ist voll – Aktion verfällt.`; s.pending = null; }
+    s.log.push(t); return t;
+  },
+  haJoker(s, col) {
+    if (!s.pending || s.pending.type !== 'haJoker') return false;
+    if (!E.haPlace(s, col, 'o')) return {ok:false, why:`Spalte ${col+2} ist voll.`};
+    const t = `Handel: Joker – ◎ in Spalte ${col+2}.`;
+    s.pending = null; s.log.push(t); return t;
+  },
+  endRound(s) {
+    if (s.phase !== 'action' || s.pending) return false;
+    if (s.round >= 9) { s.phase = 'end'; s.log.push('Spielende.'); return true; }
+    s.round++; s.phase = 'roll'; s.dice = null; s.denar = null; s.budget = 0; s.spent = 0; s.misf = [];
+    return true;
+  },
+  polSets(s) {
+    const sets = []; let run = 0;
+    s.pol.forEach((m,i) => { if (m === 'o') { run++; if (run === 3) { sets.push(i-2); run = 0; } } else run = 0; });
+    return sets;
+  },
+  score(s) {
+    const re = (s.ms.M3 === 'O' ? 3 : 0) + (s.ms.M5 === 'O' ? 5 : 0);
+    const po = 2 * E.polSets(s).length;
+    const ac = Math.max(0, Math.floor((s.acO - s.acX) / 2));
+    const ha = s.ha.reduce((a,c,i) => a + (c.filter(x=>x==='o').length >= 3 ? i+2 : 0), 0);
+    const mi = s.mi.reduce((a,c,i) => { const o = c.filter(x=>x==='o').length; return a + (c.length === MI_CAP[i] && o > c.length - o ? [2,4,6][i] : 0); }, 0);
+    return {fame:s.fame, re, po, ac, ha, mi, total: s.fame + re + po + ac + ha + mi};
+  }
+};
+window.E = E; window.G = G;
+/* Würfelzufall hängt am Spielstand: Rückgängig + erneut ausführen ergibt dieselben Würfel */
+function mulberry32(a) { return function() { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function rngOf(s) { if (s.seed === undefined) { s.seed = (Math.random()*4294967296)>>>0; s.rn = 0; } return () => { s.rn = (s.rn||0) + 1; return mulberry32((s.seed ^ Math.imul(s.rn, 2654435761)) >>> 0)(); }; }
+
+/* ================= Zustand, Speichern, Rückgängig ================= */
+const LS = 'rw-prefect-state-v1';
+let S = load() || E.newGame();
+let undo = [];
+function load() { try { return JSON.parse(localStorage.getItem(LS)); } catch { return null; } }
+function save() { localStorage.setItem(LS, JSON.stringify(S)); localStorage.setItem(LS+'-undo', JSON.stringify(undo.slice(-60))); }
+try { undo = JSON.parse(localStorage.getItem(LS+'-undo')) || []; } catch { undo = []; }
+function commit(fn) {
+  const snap = JSON.stringify(S);
+  const r = fn(S);
+  if (r === false || (r && r.ok === false)) { if (r && r.why) toast(r.why); return r; }
+  undo.push(snap); if (undo.length > 200) undo.shift();
+  save(); render(); return r;
+}
+function doUndo() { if (!undo.length) return; S = JSON.parse(undo.pop()); save(); render(); }
+
+/* ================= Zeichnen ================= */
+const NS = 'http://www.w3.org/2000/svg';
+const ov = document.getElementById('ov');
+const PEN = '#1c2a6b', SW = 5;
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); (parent||ov).appendChild(e); return e; }
+function mO(p, g, r=16) { el('circle',{cx:p.x,cy:p.y,r,fill:'none',stroke:PEN,'stroke-width':SW},g); el('circle',{cx:p.x,cy:p.y,r:4.5,fill:PEN},g); }
+function mX(p, g, r=14) { el('path',{d:`M${p.x-r},${p.y-r}L${p.x+r},${p.y+r}M${p.x+r},${p.y-r}L${p.x-r},${p.y+r}`,stroke:'#9b1c1c','stroke-width':SW+1,'stroke-linecap':'round'},g); }
+function mDot(p, g, r=12, col=PEN) { el('circle',{cx:p.x,cy:p.y,r,fill:col,opacity:.9},g); }
+function ring(p, g, rx=34, ry=24, col=PEN) { el('ellipse',{cx:p.x,cy:p.y,rx,ry,fill:'none',stroke:col,'stroke-width':SW},g); }
+function strike(p, g, w=56) { el('path',{d:`M${p.x-w},${p.y+14}L${p.x+w},${p.y-14}`,stroke:'#9b1c1c','stroke-width':SW+1,'stroke-linecap':'round'},g); }
+
+function render() {
+  ov.innerHTML = '';
+  const g = el('g',{'pointer-events':'none'});
+  // Runden
+  G.rounds.forEach((p,i) => { if (i+1 < S.round || (i+1 === S.round && S.phase !== 'roll') || S.phase === 'end') mDot(p,g,11); });
+  // Bevölkerung (Feld 1 ist vorgedruckt)
+  for (let i = 1; i < S.pop; i++) mDot({x:G.pop[i].x, y:G.pop[i].y+12}, g, 11);
+  // Ruhm
+  for (let i = 0; i < S.fame; i++) mDot({x:G.fame[i].x, y:G.fame[i].y+13}, g, 11);
+  // Gebäude
+  KEYS.forEach(k => { for (let l = 0; l < S.bld[k]; l++) mDot(G.bld[k].lv[l], g, 12); });
+  // Religion
+  S.relL.forEach(i => { const f = G.rel.L[i]; if (f.t === 'c') mO(f,g); });
+  S.relR.forEach(i => { const f = G.rel.R[i]; if (f.t === 'c') mX(f,g,18); });
+  ['M3','M5'].forEach(m => { if (S.ms[m] === 'O') ring(G.rel[m], g, 44, 26); else if (S.ms[m] === 'X') strike(G.rel[m], g, 40); });
+  // Politik
+  S.pol.forEach((m,i) => m === 'o' ? mO(G.pol[i],g) : mX(G.pol[i],g));
+  E.polSets(S).forEach(i => { const a = G.pol[i+2], b = G.pol[i];
+    el('rect',{x:a.x-34,y:a.y-32,width:68,height:b.y-a.y+64,rx:18,fill:'none',stroke:PEN,'stroke-width':SW-1},g);
+    const t = el('text',{x:a.x-50,y:(a.y+b.y)/2+10,'font-size':30,fill:PEN,'text-anchor':'end',class:'pen'},g); t.textContent = '2';
+  });
+  // Ackerbau
+  for (let i = 0; i < S.acO; i++) mO(G.acO[i],g);
+  for (let i = 0; i < S.acX; i++) mX(G.acX[i],g);
+  // Handel
+  S.ha.forEach((c,ci) => { c.forEach((m,i) => m === 'o' ? mO(G.ha[ci][i],g) : mX(G.ha[ci][i],g));
+    if (c.filter(x=>x==='o').length >= 3) ring(G.haRP[ci], g, 30, 22); });
+  // Militär
+  S.mi.forEach((c,ci) => { c.forEach((m,i) => m === 'o' ? mO(G.mi[ci][i],g) : mX(G.mi[ci][i],g));
+    const o = c.filter(x=>x==='o').length;
+    if (c.length === MI_CAP[ci]) { if (o > c.length - o) ring(G.miRP[ci], g, 30, 22); else strike(G.miRP[ci], g, 26); } });
+  // Endergebnis
+  if (S.phase === 'end') { const t = el('text',{x:G.total.x,y:G.total.y+16,'font-size':44,fill:PEN,'text-anchor':'middle',class:'pen'},g); t.textContent = E.score(S).total; }
+
+  // Hervorhebungen + Klickflächen
+  const h = el('g',{});
+  if (S.phase === 'build') KEYS.forEach(k => {
+    const ok = E.canBuild(S,k).ok, c = G.bld[k].c;
+    if (ok) el('circle',{cx:c.x,cy:c.y,r:122,fill:'rgba(200,144,26,.12)',stroke:'#c8901a','stroke-width':7,'stroke-dasharray':'18 12',class:'hl','pointer-events':'none'},h);
+    const hit = el('circle',{cx:c.x,cy:c.y+40,r:150,fill:'transparent',style:'cursor:pointer'},h); hit.dataset.build = k;
+  });
+  if (S.phase === 'action' && !S.pending) KEYS.forEach(k => {
+    const a = G.area[k], ok = E.canAct(S,k).ok;
+    if (ok) el('rect',{x:a.x,y:a.y,width:a.w,height:a.h,rx:28,fill:'rgba(200,144,26,.10)',stroke:'#c8901a','stroke-width':7,'stroke-dasharray':'18 12',class:'hl','pointer-events':'none'},h);
+    const hit = el('rect',{x:a.x,y:a.y,width:a.w,height:a.h,fill:'transparent',style:'cursor:pointer'},h); hit.dataset.act = k;
+    const c = G.bld[k].c; const hit2 = el('circle',{cx:c.x,cy:c.y+40,r:150,fill:'transparent',style:'cursor:pointer'},h); hit2.dataset.act = k;
+  });
+  if (DEBUG) drawDebug();
+  renderBar();
+}
+
+/* ================= Kopfleiste ================= */
+const PIPS = {1:[[2,2]],2:[[1,1],[3,3]],3:[[1,1],[2,2],[3,3]],4:[[1,1],[3,1],[1,3],[3,3]],5:[[1,1],[3,1],[2,2],[1,3],[3,3]],6:[[1,1],[3,1],[1,2],[3,2],[1,3],[3,3]]};
+function dieSVG(v, sz=34) { return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40">${v ? PIPS[v].map(([a,b])=>`<circle cx="${a*10}" cy="${b*10}" r="3.8" fill="#2b1a05"/>`).join('') : ''}</svg>`; }
+const PH = { roll:'Würfeln', choose:'Denar-Würfel wählen', build:'Bauen', action:'Aktionen', end:'Spielende' };
+function renderBar() {
+  const d = document.getElementById('dice');
+  d.innerHTML = [0,1,2].map(i => {
+    const v = S.dice ? S.dice[i] : 0, sel = S.denar === i, pick = S.phase === 'choose';
+    const lab = S.denar === null ? `Würfel ${i+1}` : sel ? 'Denare' : 'Misserfolg';
+    return `<div><button class="die ${sel?'sel':''} ${pick?'pick':''} ${v?'':'empty'}" data-die="${i}" aria-label="Würfel ${i+1}: ${v||'leer'}">${dieSVG(v)}</button><div class="dlabel">${lab}</div></div>`;
+  }).join('');
+  const m = E.mult(S), av = E.actionsAvail(S);
+  document.getElementById('sRound').textContent = `${S.round}/9 ·x${m}`;
+  document.getElementById('sDen').textContent = S.phase === 'build' ? `${S.budget - S.spent}/${S.budget}` : '–';
+  document.getElementById('sAct').textContent = S.phase === 'action' ? `${av - S.usedTotal}/${av}` : av;
+  document.getElementById('sScore').textContent = E.score(S).total;
+  const hint = {
+    roll: 'Tippe auf „Würfeln“, um die Runde zu beginnen.',
+    choose: 'Tippe den Würfel an, der dir zusätzliche Denare bringt. Die anderen beiden sind Misserfolge.',
+    build: `Tippe auf ein Gebäude in deiner Provinz, um die nächste Stufe zu bauen. Diese Runde: ${S.budget} Denare (Bevölkerung + Würfel), übrige verfallen.`,
+    action: S.pending ? 'Handel: Wähle einen Würfel.' : `Tippe auf einen Bereich oder ein Gebäude, um eine Aktion auszuführen. Du hast ${av - S.usedTotal} von ${av} übrig.`,
+    end: `Endergebnis: ${E.score(S).total} Punkte.`
+  }[S.phase];
+  document.getElementById('hint').innerHTML = `<span class="ph">${PH[S.phase]}</span>${hint}`;
+  const b = document.getElementById('bMain');
+  b.textContent = { roll:'Würfeln', choose:'Würfel wählen', build:'Fertig gebaut', action: S.round >= 9 ? 'Spiel beenden' : 'Runde beenden', end:'Wertung' }[S.phase];
+  b.disabled = S.phase === 'choose' || !!S.pending;
+  document.getElementById('bUndo').disabled = !undo.length;
+  document.getElementById('log').innerHTML = (S.log || []).slice(-3).map((t,i,a) => i === a.length-1 ? `<b>${t}</b>` : t).join(' · ');
+  if (S.pending) showHandel(); else if (modalKind === 'ha') closeModal();
+}
+
+/* ================= Interaktion ================= */
+function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
+document.getElementById('dice').addEventListener('click', e => {
+  const b = e.target.closest('[data-die]'); if (!b || !S.dice) return;
+  if (S.phase === 'choose' || (S.phase === 'build' && S.spent === 0)) commit(s => E.chooseDenar(s, +b.dataset.die));
+  else if (S.phase === 'build') toast('Du hast schon gebaut – nimm das erst zurück, um den Würfel zu wechseln.');
+});
+ov.addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.build) commit(s => E.build(s, t.dataset.build));
+  else if (t.dataset.act) commit(s => E.act(s, t.dataset.act, rngOf(s)));
+  else if (S.phase === 'build') toast('Tippe auf ein Gebäude in der Provinz.');
+  else if (S.phase === 'action' && !S.pending) toast('Tippe auf einen der fünf Bereiche rechts oder auf ein Gebäude.');
+});
+document.getElementById('bMain').onclick = () => {
+  if (S.phase === 'roll') commit(s => E.roll(s, rngOf(s)));
+  else if (S.phase === 'build') {
+    const left = S.budget - S.spent, can = KEYS.some(k => E.canBuild(S,k).ok);
+    if (can && !confirm(`Du hast noch ${left} Denare und könntest noch bauen. Übrige Denare verfallen. Weiter zu den Misserfolgen?`)) return;
+    commit(s => E.endBuild(s, rngOf(s)));
+  }
+  else if (S.phase === 'action') {
+    const left = E.actionsAvail(S) - S.usedTotal, can = KEYS.some(k => E.canAct(S,k).ok);
+    if (can && !confirm(`Du hast noch ${left} Aktion${left>1?'en':''}. Runde trotzdem beenden?`)) return;
+    commit(s => E.endRound(s)); if (S.phase === 'end') showScore();
+  }
+  else if (S.phase === 'end') showScore();
+};
+document.getElementById('bUndo').onclick = doUndo;
+document.getElementById('bMenu').onclick = showMenu;
+
+/* ================= Dialoge ================= */
+let modalKind = null;
+const modal = document.getElementById('modal'), mbox = document.getElementById('mbox');
+function openModal(kind, html) { modalKind = kind; mbox.innerHTML = html; modal.classList.add('on'); }
+function closeModal() { modalKind = null; modal.classList.remove('on'); }
+modal.addEventListener('click', e => { if (e.target === modal && modalKind !== 'ha') closeModal(); });
+function showHandel() {
+  const p = S.pending;
+  if (p.type === 'ha') openModal('ha', `<h3>Handel</h3><p>Du hast ${p.d[0]} und ${p.d[1]} gewürfelt. Wähle einen Würfel: Bei 1 trägst du nichts ein, 6 ist ein Joker.</p>
+    <div class="row">${p.d.map((v,i) => `<button class="btn" data-ha="${i}" style="padding:6px 10px">${dieSVG(v,44)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn" data-cmd="undo">↶ Aktion zurücknehmen</button></div>`);
+  else openModal('ha', `<h3>Handel – Joker</h3><p>Wähle die Spalte für dein ◎.</p>
+    <div class="row">${[0,1,2,3].map(c => `<button class="btn" data-hj="${c}" ${S.ha[c].length >= HA_CAP[c] ? 'disabled' : ''}>Spalte ${c+2}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn" data-cmd="undo">↶ Zurück</button></div>`);
+}
+mbox.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ha) commit(s => E.haChoose(s, +b.dataset.ha));
+  else if (b.dataset.hj) commit(s => E.haJoker(s, +b.dataset.hj));
+  else if (b.dataset.cmd === 'new') { if (confirm('Neues Spiel starten? Der aktuelle Bogen wird geleert.')) { S = E.newGame(); undo = []; save(); closeModal(); render(); } }
+  else if (b.dataset.cmd === 'score') showScore();
+  else if (b.dataset.cmd === 'rules') showRules();
+  else if (b.dataset.cmd === 'debug') { DEBUG = !DEBUG; closeModal(); render(); }
+  else if (b.dataset.cmd === 'pdf') { closeModal(); pickPdf(true); }
+  else if (b.dataset.cmd === 'close') closeModal();
+  else if (b.dataset.cmd === 'undo') { closeModal(); doUndo(); }
+});
+function showMenu() {
+  openModal('menu', `<h3>Menü</h3><div class="row" style="flex-direction:column">
+    <button class="btn" data-cmd="score">Zwischenstand</button>
+    <button class="btn" data-cmd="rules">Kurzregeln</button>
+    <button class="btn" data-cmd="new">Neues Spiel</button>
+    <button class="btn" data-cmd="pdf">Andere PDF laden</button>
+    <button class="btn" data-cmd="debug">${DEBUG ? 'Feldraster ausblenden' : 'Feldraster anzeigen'}</button>
+    <button class="btn primary" data-cmd="close">Schließen</button></div>`);
+}
+function showScore() {
+  const r = E.score(S);
+  openModal('score', `<h3>${S.phase === 'end' ? 'Endergebnis' : 'Zwischenstand'}</h3><table>
+    <tr><td>Ruhmesleiste</td><td>${r.fame}</td></tr><tr><td>Religion</td><td>${r.re}</td></tr>
+    <tr><td>Politik</td><td>${r.po}</td></tr><tr><td>Ackerbau</td><td>${r.ac}</td></tr>
+    <tr><td>Handel</td><td>${r.ha}</td></tr><tr><td>Militär</td><td>${r.mi}</td></tr>
+    <tr><td><b>Gesamt</b></td><td>${r.total}</td></tr></table>
+    <div class="row">${S.phase === 'end' ? '<button class="btn" data-cmd="new">Neues Spiel</button>' : ''}<button class="btn primary" data-cmd="close">Schließen</button></div>`);
+}
+function showRules() {
+  openModal('rules', `<h3>Ablauf einer Runde</h3><p>1. Würfeln und einen Würfel für Denare wählen.<br>2. Bauen: Denare = Bevölkerung + Denar-Würfel. Jedes Gebäude gibt +1 Bevölkerung und Ruhm. Übriges verfällt.<br>
+    3. Die zwei anderen Würfel erzeugen Misserfolge (1 Religion, 2 Politik, 3 Ackerbau, 4 Handel, 5 Militär, 6 nichts) – die App trägt sie ein.<br>
+    4. Aktionen: 1 + je ein Meilenstein auf der Ruhmesleiste (5, 12, 21, 30). Pro Bereich so viele Aktionen wie die Gebäudestufe.</p>
+    <div class="row"><button class="btn primary" data-cmd="close">Schließen</button></div>`);
+}
+
+/* ================= Feldraster (Kontrolle der Ausrichtung) ================= */
+let DEBUG = /[?&]debug/.test(location.search);
+function drawDebug() {
+  const g = el('g',{'pointer-events':'none'});
+  const pts = [...G.rel.L, ...G.rel.R, ...G.pol, ...G.acO, ...G.acX, ...G.ha.flat(), ...G.mi.flat(), ...G.pop, ...G.fame, ...G.rounds,
+    ...KEYS.flatMap(k => G.bld[k].lv), G.total, ...G.haRP, ...G.miRP];
+  pts.forEach(p => el('circle',{cx:p.x,cy:p.y,r:7,fill:'#e0007a'},g));
+  KEYS.forEach(k => { const a = G.area[k], c = G.bld[k].c;
+    el('rect',{x:a.x,y:a.y,width:a.w,height:a.h,fill:'none',stroke:'#e0007a','stroke-width':3},g);
+    el('circle',{cx:c.x,cy:c.y,r:122,fill:'none',stroke:'#e0007a','stroke-width':3},g); });
+}
+
+/* ================= PDF laden (nur zur Laufzeit, Datei bleibt unverändert) ================= */
+const PDF_URL = '_Vorlagen/Prefect_Roll%26Write.pdf';
+const DB = 'rw-pdf', ST = 'f';
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbGet() { try { const db = await idb(); return await new Promise(res => { const q = db.transaction(ST).objectStore(ST).get('pdf'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch { return null; } }
+async function idbPut(buf) { try { const db = await idb(); db.transaction(ST,'readwrite').objectStore(ST).put(buf, 'pdf'); } catch {} }
+
+async function renderPdf(buf) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+  const doc = await pdfjsLib.getDocument({data: new Uint8Array(buf.slice(0))}).promise;
+  const page = await doc.getPage(1);
+  const vp1 = page.getViewport({scale:1});
+  const targetW = Math.min(2806, Math.max(1600, Math.round(innerWidth * (devicePixelRatio||1) * 1.6)));
+  const vp = page.getViewport({scale: targetW / vp1.width});
+  const cv = document.getElementById('cv');
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  await page.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+  document.getElementById('loader').hidden = true;
+  document.getElementById('sheet').hidden = false;
+  document.getElementById('bar').hidden = false;
+  render();
+}
+function pickPdf(force) {
+  const L = document.getElementById('loader');
+  L.hidden = false; document.getElementById('sheet').hidden = true; document.getElementById('bar').hidden = true;
+  L.innerHTML = `<p>Wähle die heruntergeladene Spielbogen-PDF aus. Sie wird nur auf diesem Gerät gespeichert und nicht verändert.</p>
+    <label class="btn primary">PDF auswählen<input type="file" accept="application/pdf" hidden id="fp"></label>`;
+  document.getElementById('fp').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; const buf = await f.arrayBuffer();
+    L.textContent = 'PDF wird geladen …'; await idbPut(buf.slice(0));
+    try { await renderPdf(buf); } catch (err) { L.textContent = 'Die PDF konnte nicht gelesen werden: ' + err.message; }
+  };
+}
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+(async function boot() {
+  if (typeof pdfjsLib === 'undefined') { document.getElementById('loader').textContent = 'Die PDF-Bibliothek konnte nicht geladen werden. Bitte die Seite neu laden.'; return; }
+  let buf = null;
+  try { const r = await fetch(PDF_URL); if (r.ok) buf = await r.arrayBuffer(); } catch {}
+  if (!buf) buf = await idbGet();
+  if (!buf) return pickPdf();
+  try { await renderPdf(buf); } catch (e) { pickPdf(); }
+})();
+</script>
+</body>
+</html>
